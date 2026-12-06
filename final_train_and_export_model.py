@@ -80,6 +80,59 @@ print("Target distribution:\n", df_clean['IS_RECOVERED'].value_counts())
 
 
 # =========================================================
+# 1D. Recovery Rate Analysis by Premises Type
+# =========================================================
+# UNKNOWN records are excluded from both comparisons because their outcome
+# is not confirmed. "Before" means after excluding UNKNOWN but before
+# removing the five potential data-leakage offence categories.
+# "After" means after applying both cleaning rules.
+premises_to_plot = ['Outside', 'House', 'Apartment']
+
+def recovery_rate_by_premises(data, premises_types):
+    rates = {}
+    for premises in premises_types:
+        subset = data[data['PREMISES_TYPE'] == premises]
+        total = len(subset)
+        recovered = (subset['STATUS'] == 'RECOVERED').sum()
+        rates[premises] = (recovered / total * 100) if total else 0.0
+    return pd.Series(rates, dtype=float)
+
+before_rates = recovery_rate_by_premises(df_bin, premises_to_plot)
+after_rates = recovery_rate_by_premises(df_clean, premises_to_plot)
+
+recovery_comparison = pd.DataFrame({
+    'Before removing leakage': before_rates,
+    'After removing leakage': after_rates
+})
+print("\n--- Recovery Rate by Premises Type (%) ---")
+print(recovery_comparison.round(2).to_string())
+
+ax = recovery_comparison.plot(
+    kind='bar',
+    figsize=(10, 6),
+    color=['#1f77b4', '#ff7f0e'],
+    width=0.72
+)
+ax.set_title('Bicycle Recovery Rate by Premises Type')
+ax.set_xlabel('Premises Type')
+ax.set_ylabel('Recovery Rate (%)')
+ax.set_ylim(0, max(recovery_comparison.max()) * 1.35)
+ax.grid(axis='y', alpha=0.25)
+ax.set_axisbelow(True)
+ax.legend(loc='upper right')
+
+# Add percentage labels above each bar.
+for container in ax.containers:
+    ax.bar_label(container, fmt='%.2f%%', padding=3, fontsize=9)
+
+plt.tight_layout()
+chart_path = os.path.join(path, 'recovery_rate_by_premises_type.png')
+plt.savefig(chart_path, dpi=300, bbox_inches='tight')
+print(f"Recovery-rate chart saved to: {chart_path}")
+plt.show()
+
+
+# =========================================================
 # 2. Feature Selection & Stratified Train/Test Split (80/20)
 # =========================================================
 numeric_features = ['BIKE_COST', 'BIKE_SPEED', 'OCC_HOUR', 'OCC_YEAR', 'REPORT_DELAY_HOURS']
@@ -141,7 +194,7 @@ print(f"\nBest Decision Tree max_depth from 10-Fold CV (by F1): {best_dt_depth}"
 
 
 # =========================================================
-# 5. Train & Compare Models (Logistic Regression, Decision Tree, Random Forest)
+# 5. Train & Compare Models (Logistic Regression and Decision Tree)
 # =========================================================
 models = {
     'Logistic Regression': Pipeline([
